@@ -245,6 +245,22 @@ final class DisplayManager {
         hiDPI.sort(by: sortDescending)
         standard.sort(by: sortDescending)
 
+        // Fixed preset list requested by the user. Used (as 1:1 modes) on any display that supports
+        // at least one of these; other displays fall back to the heuristic below.
+        // Prefer the HiDPI (scaled, downsampled) variant of each size: that's what System Settings
+        // applies and it is much sharper than a 1:1 mode upscaled by the display. Fall back to the
+        // 1:1 mode where no HiDPI variant exists (e.g. native 3840x2160).
+        let presetSizes: [(Int, Int)] = [(3840, 2160), (3360, 1890), (3008, 1692), (2560, 1440)]
+        let presetModes: [DisplayModeOption] = presetSizes.compactMap { size in
+            hiDPI.first { $0.width == size.0 && $0.height == size.1 }
+                ?? standard.first { $0.width == size.0 && $0.height == size.1 }
+        }
+        if !presetModes.isEmpty {
+            let hiDPIPreset = presetModes.filter { $0.isHiDPI }
+            let standardPreset = presetModes.filter { !$0.isHiDPI }
+            return (matchedCurrent, hiDPIPreset, standardPreset)
+        }
+
         // Approximate System Settings' scaled list: HiDPI modes between 1/3 and 2/3 of the
         // native pixel width, plus the native (1:1) mode. Always keep the active mode.
         if nativePixelWidth > 0 {
